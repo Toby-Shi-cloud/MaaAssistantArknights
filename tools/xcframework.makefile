@@ -41,7 +41,17 @@ $(BUILD_DIR)/OpenCV.xcframework: $(call get_srcs,libopencv*.dylib)
 
 $(BUILD_DIR)/MaaCore.xcframework: EXTRA_ARGS := -headers include
 
-$(XCFRAMEWORKS): | $(BUILD_DIR)
+# Embed the arm64 Gesture runtime in MaaCore.framework so Xcode copies and
+# signs it with MaaCore, including when the outer executable is universal.
+ifeq ($(MAC_NATIVE),1)
+ifneq ($(filter install-arm64,$(SRC_DIRS)),)
+NATIVE_CORE := $(BUILD_DIR)/MaaCore.xcframework
+$(NATIVE_CORE): $(addprefix install-arm64/lib,$(addsuffix .dylib,MaaFramework MaaMacOSControlUnit MaaFrameworkUtils)) tools/package_macnative.zsh include/module.modulemap
+	zsh tools/package_macnative.zsh "$@" $(addsuffix /libMaaCore.dylib,$(SRC_DIRS))
+endif
+endif
+
+$(filter-out $(NATIVE_CORE),$(XCFRAMEWORKS)): | $(BUILD_DIR)
 	@rm -rf $@
 	@TMP_LIB="$(BUILD_DIR)/$$(basename "$<")"; \
 	if [ "$(MAA_DEBUG)" -eq 0 ]; then \

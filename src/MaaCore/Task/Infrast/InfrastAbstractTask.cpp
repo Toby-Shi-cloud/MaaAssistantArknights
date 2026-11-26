@@ -303,7 +303,16 @@ bool asst::InfrastAbstractTask::enter_facility(int index, bool save_on_failure)
         }
         return false;
     }
-    ctrler()->click(rect);
+    const bool mac_native = ctrler()->get_controller_type() == ControllerType::MacNative;
+    if (mac_native && rect.width <= 12) {
+        // Pure-color matches locate the stripe at the facility card's left edge.
+        rect.x += 48;
+        rect.width = 40;
+    }
+    if (!ctrler()->click(rect) && mac_native) {
+        LogError << __FUNCTION__ << "Failed to click the infrastructure facility";
+        return false;
+    }
     m_cur_facility_index = index;
 
     callback(AsstMsg::SubTaskExtraInfo, basic_info_with_what("EnterFacility"));

@@ -16,6 +16,16 @@ if(WITH_MAC_SCK)
     endif()
 endif()
 
+if(WITH_MAC_NATIVE)
+    enable_language(OBJCXX)
+    list(APPEND maa_src Controller/MacNativeController.mm)
+    set_source_files_properties(Controller/MacNativeController.mm PROPERTIES
+        COMPILE_FLAGS "-fno-objc-arc"
+        OBJCXX_STANDARD 20
+        OBJCXX_STANDARD_REQUIRED YES
+        OBJCXX_EXTENSIONS NO)
+endif()
+
 add_library(MaaCore SHARED ${maa_src})
 
 if(WITH_EMULATOR_EXTRAS)
@@ -30,6 +40,7 @@ endif()
 target_compile_definitions(MaaCore PRIVATE ASST_WITH_EMULATOR_EXTRAS=$<BOOL:${WITH_EMULATOR_EXTRAS}>)
 target_compile_definitions(MaaCore PUBLIC ASST_WITH_EXTRA_CALLERS=$<BOOL:${WITH_EXTRA_CALLERS}>)
 target_compile_definitions(MaaCore PRIVATE ASST_WITH_MAC_SCK=$<BOOL:${WITH_MAC_SCK}>)
+target_compile_definitions(MaaCore PRIVATE ASST_WITH_MAC_NATIVE=$<BOOL:${WITH_MAC_NATIVE}>)
 
 target_include_directories(MaaCore PUBLIC ${PROJECT_SOURCE_DIR}/include PRIVATE .)
 add_dependencies(MaaCore MaaUtils)
@@ -74,6 +85,22 @@ if(APPLE AND WITH_MAC_SCK)
                                   "-framework CoreMedia"
                                   "-framework CoreVideo"
                                   "-framework ScreenCaptureKit")
+endif()
+
+if(APPLE AND WITH_MAC_NATIVE)
+    set(mac_native_sdk "${CMAKE_BINARY_DIR}/macnative")
+    target_include_directories(MaaCore PRIVATE "${mac_native_sdk}/include")
+    target_link_libraries(MaaCore "${mac_native_sdk}/lib/libMaaFramework.dylib" "-framework AppKit" "-framework CoreGraphics")
+    if(INSTALL_FLATTEN)
+        set(mac_native_install_dir .)
+    else()
+        include(GNUInstallDirs)
+        set(mac_native_install_dir "${CMAKE_INSTALL_LIBDIR}")
+    endif()
+    foreach(lib MaaFramework MaaMacOSControlUnit MaaFrameworkUtils)
+        configure_file("${mac_native_sdk}/lib/lib${lib}.dylib" "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/lib${lib}.dylib" COPYONLY)
+        install(FILES "${mac_native_sdk}/lib/lib${lib}.dylib" DESTINATION "${mac_native_install_dir}")
+    endforeach()
 endif()
 
 if(MSVC)
